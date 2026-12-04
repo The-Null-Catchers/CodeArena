@@ -14,8 +14,9 @@ async function call(path: string, status: number, token?: string, data?: unknown
       ...(data === undefined ? {} : { "Content-Type": "application/json" }),
     },
     body: data === undefined ? undefined : JSON.stringify(data),
-    signal: AbortSignal.timeout(20000),
-  });
+    // The integration suite and Chromium share the real one-minute IP budget.
+    signal: AbortSignal.timeout(130000),
+  }, "ip-rate-limit");
   expect(response.status, path).toBe(status);
   return response.json();
 }
@@ -31,14 +32,31 @@ async function signIn(page: Page, credentials: Awaited<ReturnType<typeof account
   await page.goto("/login");
   await page.getByLabel("Email address").fill(credentials.email);
   await page.getByLabel("Password", { exact: true }).fill(credentials.password);
-  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  const submit = page.getByRole("button", { name: "Sign in", exact: true });
+  for (let attempt = 0; ; attempt++) {
+    const [response] = await Promise.all([
+      page.waitForResponse((r) => r.request().method() === "POST" && r.url() === api + "/v1/auth/login"),
+      submit.click(),
+    ]);
+    if (response.status() !== 429 || attempt >= 1) {
+      expect(response.status()).toBe(200);
+      break;
+    }
+    const data = await response.json();
+    const retry = Number(response.headers()["retry-after"]);
+    if (!/^Rate limit exceeded, retry in /i.test(data.error?.message ?? "") || !(retry > 0 && retry <= 60)) {
+      throw new Error("Unexpected sign-in throttle");
+    }
+    await expect(submit).toBeEnabled();
+    await new Promise((resolve) => setTimeout(resolve, (retry + 0.1) * 1000));
+  }
   await expect(page).toHaveURL(/\/console\/playground/);
 }
 
 test("instructor publishes and grades one learner execution after its admission response is lost", async ({
   page: instructorPage, browser, baseURL,
 }, testInfo) => {
-  test.setTimeout(240000);
+  test.setTimeout(300000);
   const owner = await account("instructor");
   const learner = await account("learner");
   const project = (await call("/v1/projects", 200, owner.accessToken)).items[0];

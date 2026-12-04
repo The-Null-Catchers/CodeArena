@@ -6,6 +6,8 @@ The initial live education test failed because its input and expected output con
 
 Both real-worker cases passed on `53a9da1980175ebba0dfcc28f24fa80647b26d9b` in [run 47359355569](https://github.com/The-Null-Catchers/CodeArena/actions/runs/47359355569). That run stopped before Chromium because the per-user budget probe received a shared IP-throttle response during its own application-budget assertions. The test harness now retries only the pre-admission IP throttle for those probes and checks the application budget response code explicitly.
 
+All 77 integration tests and 13 Docker security tests passed on `53008200830c43bc38e5f10536a15eaf4cde4cb9` in [run 47362496044](https://github.com/The-Null-Catchers/CodeArena/actions/runs/47362496044). Chromium reached its API setup but its original request deadline expired while waiting for the one-minute registration throttle. The browser fixture now accommodates the real retry interval.
+
 The follow-up suite exercises post-commit response loss via a test-only proxy and Chromium interception. It recovers the already linked submission from attempt history, checks that a second job is not admitted, tests a real Python 3.13 wall deadline, and compares learner history with the instructor summary and CSV. The API and worker use `time_limit_exceeded` as the Time Limit verdict. See the [recovery decision](adr/0001-education-admission-recovery.md) and [PR checks](https://github.com/The-Null-Catchers/CodeArena/pull/107/checks). Education PNGs are attached to the CI Playwright report after login, while tracing is disabled for the credential-bearing browser scenario.
 
 ## Recent interview and monitoring CI evidence
