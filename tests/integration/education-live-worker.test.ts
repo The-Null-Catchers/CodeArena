@@ -97,8 +97,8 @@ describe("education attempt with a real judging worker", () => {
       difficulty: "easy", visibility: "private", judge: "exact",
       languages: ["python"],
       tests: [
-        { stdin: "public-fixture\\n", expected: "public-fixture\\n", hidden: false, weight: 1 },
-        { stdin: "private-education-input\\n", expected: "private-education-input\\n", hidden: true, weight: 1 },
+        { stdin: "public-fixture\n", expected: "public-fixture\n", hidden: false, weight: 1 },
+        { stdin: "private-education-input\n", expected: "private-education-input\n", hidden: true, weight: 1 },
       ],
     });
     expect(created.status).toBe(201);
