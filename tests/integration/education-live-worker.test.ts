@@ -145,8 +145,8 @@ async function dropAdmissionResponse(payload: ReturnType<typeof solution>) {
         method: "POST",
         headers: { Authorization: req.headers.authorization ?? "", "Content-Type": "application/json" },
         body: Buffer.concat(chunks),
-        signal: AbortSignal.timeout(15000),
-      });
+        signal: AbortSignal.timeout(75000),
+      }, "ip-rate-limit");
       await upstream.arrayBuffer();
       upstreamStatus = upstream.status;
     } catch (error) {
@@ -165,7 +165,7 @@ async function dropAdmissionResponse(payload: ReturnType<typeof solution>) {
     await expect(fetch(`http://127.0.0.1:${address.port}/v1/submissions`, {
       method: "POST",
       headers: { Authorization: `Bearer ${tokens.learner}`, "Content-Type": "application/json" },
-      body: JSON.stringify(payload), signal: AbortSignal.timeout(20000),
+      body: JSON.stringify(payload), signal: AbortSignal.timeout(80000),
     })).rejects.toThrow();
     expect(upstreamError).toBeUndefined();
     expect(upstreamStatus).toBe(202);

@@ -1,5 +1,13 @@
 # Verification record
 
+## Education acceptance in PR #107
+
+The initial live education test failed because its input and expected output contained literal backslash–`n` characters. The corrected fixture uses the newline bytes that Python removes from `input()` and adds with `print()`. The fixture-only commit `99664977067bb4f415941a8078707e17293b62c9` passed [CI run 47355656100](https://github.com/The-Null-Catchers/CodeArena/actions/runs/47355656100).
+
+Both real-worker cases passed on `53a9da1980175ebba0dfcc28f24fa80647b26d9b` in [run 47359355569](https://github.com/The-Null-Catchers/CodeArena/actions/runs/47359355569). That run stopped before Chromium because the per-user budget probe received a shared IP-throttle response during its own application-budget assertions. The test harness now retries only the pre-admission IP throttle for those probes and checks the application budget response code explicitly.
+
+The follow-up suite exercises post-commit response loss via a test-only proxy and Chromium interception. It recovers the already linked submission from attempt history, checks that a second job is not admitted, tests a real Python 3.13 wall deadline, and compares learner history with the instructor summary and CSV. The API and worker use `time_limit_exceeded` as the Time Limit verdict. See the [recovery decision](adr/0001-education-admission-recovery.md) and [PR checks](https://github.com/The-Null-Catchers/CodeArena/pull/107/checks). Education PNGs are attached to the CI Playwright report after login, while tracing is disabled for the credential-bearing browser scenario.
+
 ## Recent interview and monitoring CI evidence
 
 PR [#72](https://github.com/The-Null-Catchers/CodeArena/pull/72) merged after all three checks succeeded on commit `c5b62e1e0eaed39c93989a9117d01e7e2807a445`: concurrent authenticated WebSocket operations were verified against live API/database services. PR [#73](https://github.com/The-Null-Catchers/CodeArena/pull/73) merged after all three checks succeeded on commit `58d323adb45de4505ee5eb0ce08d52d2f7b8cc66`: reconnecting and replaying a previously acknowledged operation does not duplicate the persisted edit. This does not qualify sustained load or production-host resilience.

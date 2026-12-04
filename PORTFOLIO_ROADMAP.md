@@ -8,9 +8,9 @@ This roadmap applies to this repository and follows the shared Null Catchers por
 
 ## Project priorities
 
-**Documented state** Docker execution covers eight languages, scheduling, quotas, bounded output, judging, and collaboration rooms. Learner submission and server-side reconciliation after partial failure remain incomplete.
+**Documented state** Docker execution covers eight languages, scheduling, quotas, bounded output, judging, and collaboration rooms. Education uses a durable attempt link for learner submissions, with a read-based recovery flow after a lost response.
 
-**P0 — Demo** Complete the learner flow from attempt reservation through judging and grade display. Reconcile a completed execution if linking fails and retain the original attempt on retry. Validate the demo host before accepting external code.
+**P0 — Demo** Complete the learner flow from attempt reservation through judging and grade display. Recover an admitted execution after its response is lost and verify that the original attempt is graded once. Validate the demo host before accepting external code.
 
 **P1 — Validation and depth** Demonstrate Accepted, Wrong Answer, Time Limit, protected hidden test inputs, worker recovery, and browser reconnect in a collaboration room. Specify measurement conditions when reporting resource or queue results.
 
@@ -18,15 +18,15 @@ This roadmap applies to this repository and follows the shared Null Catchers por
 
 **Acceptance criteria** Grades match the linked execution, retries preserve the same attempt, hidden tests stay private, and worker interruption follows documented recovery behavior.
 
-**Demo scenario** Publish a challenge → submit as a learner → see a timeout → submit a correct answer → review the gradebook. [ROADMAP](https://github.com/The-Null-Catchers/CodeArena/blob/main/docs/ROADMAP.md), [Verification](https://github.com/The-Null-Catchers/CodeArena/blob/main/docs/VERIFICATION.md).
+**Demo scenario** Publish a challenge-backed assignment → submit as a learner → lose and recover the admission response → see Accepted → review the instructor gradebook. The separate live-worker timeout case demonstrates a partially earned score. [ROADMAP](https://github.com/The-Null-Catchers/CodeArena/blob/main/docs/ROADMAP.md), [Verification](https://github.com/The-Null-Catchers/CodeArena/blob/main/docs/VERIFICATION.md).
 
 ## Next milestones
 
-The [product roadmap](docs/ROADMAP.md) documents attempt reservation, grades, and browser-side retry. Server-side reconciliation still needs an end-to-end check.
+The [product roadmap](docs/ROADMAP.md) describes the education scope. The [verification record](docs/VERIFICATION.md) ties completed checks to passing runs.
 
-1. [ ] Use a project-owned challenge and test submission. Confirm matching attempt IDs and scores for the learner and instructor.
-2. [ ] Simulate a link-save failure after the worker finishes. Retry the same request and verify that the original attempt gets one grade.
-3. [ ] Capture Accepted, Wrong Answer, and Time Limit with a SHA and worker log. Check that learner output keeps hidden grading inputs private.
+1. Exercise a project-owned challenge with independent instructor and learner Chromium sessions.
+2. Drop the response after the API commits and verify one submission, the original attempt link and the instructor grade.
+3. Run a real bounded Python timeout, preserve earned points and verify that protected input/output stays out of result and event payloads.
 
 ## Portfolio acceptance checklist
 
