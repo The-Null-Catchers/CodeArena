@@ -2,6 +2,22 @@
 
 ## Education acceptance in PR #107
 
+### Final implementation verification
+
+Commit `6e3d2d76906821b820e51b158a584d401b0a3f5b` passed all three required jobs on GitHub Actions. The following results come from that run. [CI run 47648761567](https://github.com/The-Null-Catchers/CodeArena/actions/runs/47648761567)
+
+| Required job | Result | Evidence |
+| --- | --- | --- |
+| `quality` | Passed | 71 unit tests |
+| `infrastructure-smoke` | Passed | Compose infrastructure startup and readiness checks |
+| `execution-security` | Passed | 78 integration tests, 13 Docker security tests, 2 Chromium E2E scenarios, 3 worker fleet tests, and 3 Redis tests |
+
+The integration and Chromium scenarios verified recovery of the original submission ID from durable attempt history after a fault dropped the response following the admission commit. The instructor and learner used independent Chromium contexts to verify publication and grading, with one submission, one linked attempt, and one instructor grade. The integration suite also verified a real Python 3.13 `time_limit_exceeded` verdict with 25/100 earned points, hidden-test privacy across results, events, learner history, the gradebook, and CSV, and console write preflights for the configured origin. [Execution evidence](https://github.com/The-Null-Catchers/CodeArena/actions/runs/47648761567/artifacts/15987856388) · [Infrastructure evidence](https://github.com/The-Null-Catchers/CodeArena/actions/runs/47648761567/artifacts/15987372670)
+
+These results apply to the CI host. Target-host qualification remains an outstanding release gate, and media demo coverage remains pending.
+
+### Earlier verification runs
+
 The initial live education test failed because its input and expected output contained literal backslash–`n` characters. The corrected fixture uses the newline bytes that Python removes from `input()` and adds with `print()`. The fixture-only commit `99664977067bb4f415941a8078707e17293b62c9` passed [CI run 47355656100](https://github.com/The-Null-Catchers/CodeArena/actions/runs/47355656100).
 
 Both real-worker cases passed on `53a9da1980175ebba0dfcc28f24fa80647b26d9b` in [run 47359355569](https://github.com/The-Null-Catchers/CodeArena/actions/runs/47359355569). That run stopped before Chromium because the per-user budget probe received a shared IP-throttle response during its own application-budget assertions. The test harness now retries only the pre-admission IP throttle for those probes and checks the application budget response code explicitly.
