@@ -8,9 +8,9 @@ This roadmap applies to this repository and follows the shared Null Catchers por
 
 ## Project priorities
 
-**Documented state** Docker execution covers eight languages, scheduling, quotas, bounded output, judging, and collaboration rooms. Learner submission and server-side reconciliation after partial failure remain incomplete.
+**Documented state** Docker execution covers eight languages, scheduling, quotas, bounded output, judging, and collaboration rooms. Education uses a durable attempt link for learner submissions, with a read-based recovery flow after a lost response.
 
-**P0 — Demo** Complete the learner flow from attempt reservation through judging and grade display. Reconcile a completed execution if linking fails and retain the original attempt on retry. Validate the demo host before accepting external code.
+**P0 — Demo (CI-verified on 2026-12-06)** The learner flow from attempt reservation through real-worker judging and instructor grade display is verified on the CI host. The suite recovers an admitted execution after its response is lost and confirms one submission, one linked attempt and one instructor grade. Target-host qualification remains required before accepting external code.
 
 **P1 — Validation and depth** Demonstrate Accepted, Wrong Answer, Time Limit, protected hidden test inputs, worker recovery, and browser reconnect in a collaboration room. Specify measurement conditions when reporting resource or queue results.
 
@@ -18,15 +18,23 @@ This roadmap applies to this repository and follows the shared Null Catchers por
 
 **Acceptance criteria** Grades match the linked execution, retries preserve the same attempt, hidden tests stay private, and worker interruption follows documented recovery behavior.
 
-**Demo scenario** Publish a challenge → submit as a learner → see a timeout → submit a correct answer → review the gradebook. [ROADMAP](https://github.com/The-Null-Catchers/CodeArena/blob/main/docs/ROADMAP.md), [Verification](https://github.com/The-Null-Catchers/CodeArena/blob/main/docs/VERIFICATION.md).
+**Demo scenario** Publish a challenge-backed assignment → submit as a learner → lose and recover the admission response → see Accepted → review the instructor gradebook. The separate live-worker timeout case demonstrates a partially earned score. [ROADMAP](https://github.com/The-Null-Catchers/CodeArena/blob/main/docs/ROADMAP.md), [Verification](https://github.com/The-Null-Catchers/CodeArena/blob/main/docs/VERIFICATION.md).
 
-## Next milestones
+## Completed milestones
 
-The [product roadmap](docs/ROADMAP.md) documents attempt reservation, grades, and browser-side retry. Server-side reconciliation still needs an end-to-end check.
+The education acceptance milestone is verified on CI commit `6e3d2d76906821b820e51b158a584d401b0a3f5b` and documented in [PR #107](https://github.com/The-Null-Catchers/CodeArena/pull/107) and [verification run 47648761567](https://github.com/The-Null-Catchers/CodeArena/actions/runs/47648761567):
 
-1. [ ] Use a project-owned challenge and test submission. Confirm matching attempt IDs and scores for the learner and instructor.
-2. [ ] Simulate a link-save failure after the worker finishes. Retry the same request and verify that the original attempt gets one grade.
-3. [ ] Capture Accepted, Wrong Answer, and Time Limit with a SHA and worker log. Check that learner output keeps hidden grading inputs private.
+- [x] Exercise a project-owned challenge with independent instructor and learner Chromium sessions.
+- [x] Drop the response after the API commits and verify recovery of the original submission, one linked attempt and one instructor grade.
+- [x] Run a real bounded Python 3.13 timeout, preserve the earned 25/100 score, and verify hidden-test privacy across results, events, learner history, gradebook and CSV.
+- [x] Verify configured-origin CORS preflights for `PATCH`, `PUT` and `DELETE`.
+
+The [product roadmap](docs/ROADMAP.md) describes the education scope. The [verification record](docs/VERIFICATION.md) distinguishes CI-host evidence from deployment qualification.
+
+## Remaining milestones
+
+1. Complete target-host qualification on the intended Linux Docker host before accepting external code.
+2. Complete the media demo coverage and capture reproducible portfolio evidence.
 
 ## Portfolio acceptance checklist
 

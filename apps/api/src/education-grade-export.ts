@@ -26,8 +26,8 @@ export function registerEducationGradeExports(app: FastifyInstance) {
     if (!assignment)
       throw Object.assign(new Error("Assignment not found"), { statusCode: 404 });
     await authorize(user, assignment.project_id, "submissions:read", true);
-    // Preserve enrolled learners without completed attempts. Only completed
-    // executions contribute to a score; instructor overrides take precedence.
+    // Preserve enrolled learners without attempts. Finalized worker results,
+    // including time limits, contribute scores; approved overrides take precedence.
     const result = await pool.query(
       `SELECT e.user_id,
               COALESCE(stats.attempt_count,0)::int AS attempt_count,
@@ -37,13 +37,13 @@ export function registerEducationGradeExports(app: FastifyInstance) {
          JOIN education_enrollments e ON e.course_id=a.course_id
          LEFT JOIN LATERAL (
            SELECT count(*)::int AS attempt_count,
-                  count(*) FILTER (WHERE s.state='completed' AND r.submission_id IS NOT NULL)::int
+                  count(*) FILTER (WHERE r.submission_id IS NOT NULL)::int
                     AS completed_count,
-                  max(CASE WHEN s.state='completed' AND r.submission_id IS NOT NULL
+                  max(CASE WHEN r.submission_id IS NOT NULL
                     THEN COALESCE(g.score::numeric,r.score::numeric) END) AS best_score
              FROM education_assignment_attempts at
              LEFT JOIN submissions s ON s.id=at.submission_id
-             LEFT JOIN submission_results r ON r.submission_id=s.id
+             LEFT JOIN submission_results r ON r.submission_id=s.id AND s.state IN ('completed','timed_out')
              LEFT JOIN education_grade_overrides g ON g.attempt_id=at.id
             WHERE at.assignment_id=a.id AND at.user_id=e.user_id
          ) stats ON true
@@ -69,13 +69,13 @@ export function registerEducationGradeExports(app: FastifyInstance) {
     const rows = (await pool.query(
       `SELECT at.user_id,at.id AS attempt_id,at.attempt_number,at.submitted_at,
               at.submission_id,s.state AS execution_state,
-              CASE WHEN s.state='completed' THEN r.verdict END AS verdict,
-              CASE WHEN s.state='completed' THEN r.score END AS engine_score,
+              r.verdict,
+              r.score AS engine_score,
               CASE WHEN s.state='completed' THEN g.score END AS override_score,
-              CASE WHEN s.state='completed' THEN COALESCE(g.score::numeric,r.score::numeric) END AS effective_score
+              CASE WHEN r.submission_id IS NOT NULL THEN COALESCE(g.score::numeric,r.score::numeric) END AS effective_score
        FROM education_assignment_attempts at
        LEFT JOIN submissions s ON s.id=at.submission_id
-       LEFT JOIN submission_results r ON r.submission_id=s.id
+       LEFT JOIN submission_results r ON r.submission_id=s.id AND s.state IN ('completed','timed_out')
        LEFT JOIN education_grade_overrides g ON g.attempt_id=at.id
        WHERE at.assignment_id=$1
        ORDER BY at.user_id,at.attempt_number

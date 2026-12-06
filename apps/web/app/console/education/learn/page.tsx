@@ -9,7 +9,8 @@ type Course = { id: string; title: string; description: string };
 type Assignment = { id: string; title: string; instructions: string; challenge_id: string | null; max_attempts: number; due_at: string | null };
 type Runtime = { id: string; language: string; version: string; enabled: boolean };
 type Attempt = { id: string; attempt_number: number; submitted_at: string; submission_id: string | null; execution_state: string | null; verdict: string | null; score: number | null; override_score: string | null };
-type PendingLink = { projectId: string; assignmentId: string; attemptId: string; submissionId: string };
+type Admission = { id: string; recovered: boolean };
+type LegacyLink = { projectId: string; assignmentId: string; attemptId: string; submissionId: string };
 
 export default function LearnerEducationPage() {
   const [projects, setProjects] = useState<Project[]>([]);
@@ -17,8 +18,9 @@ export default function LearnerEducationPage() {
   const [runtimeId, setRuntimeId] = useState("");
   const [source, setSource] = useState("");
   const [submitAttemptId, setSubmitAttemptId] = useState("");
-  const [submittedId, setSubmittedId] = useState("");
-  const [pendingLink, setPendingLink] = useState<PendingLink | null>(null);
+  const [legacyLink, setLegacyLink] = useState<LegacyLink | null>(null);
+  const [admission, setAdmission] = useState<Admission | null>(null);
+  const [unconfirmedAttempts, setUnconfirmedAttempts] = useState<Record<string, string>>({});
   const [projectId, setProjectId] = useState("");
   const [courses, setCourses] = useState<Course[]>([]);
   const [courseId, setCourseId] = useState("");
@@ -32,8 +34,8 @@ export default function LearnerEducationPage() {
     try {
       const stored = sessionStorage.getItem("ca_education_pending_link");
       if (stored) {
-        const value: PendingLink = JSON.parse(stored);
-        if (value.attemptId && value.assignmentId && value.projectId && value.submissionId) setPendingLink(value);
+        const link: LegacyLink | null = JSON.parse(stored);
+        if (link?.projectId && link.assignmentId && link.attemptId && link.submissionId) setLegacyLink(link);
       }
     } catch { sessionStorage.removeItem("ca_education_pending_link"); }
     api("/v1/runtimes").then((data) => {
@@ -51,6 +53,7 @@ export default function LearnerEducationPage() {
   useEffect(() => {
     setCourses([]);
     setCourseId("");
+    setAdmission(null);
     setAssignments([]);
     setAttempts({});
     if (!projectId) return;
@@ -65,6 +68,8 @@ export default function LearnerEducationPage() {
   }, [projectId]);
 
   useEffect(() => {
+    setSubmitAttemptId("");
+    setAdmission(null);
     setAssignments([]);
     setAttempts({});
     if (!courseId) return;
@@ -79,8 +84,34 @@ export default function LearnerEducationPage() {
   }, [courseId]);
 
   async function refreshAttempts(assignmentId: string) {
-    const data = await api(`/v1/education/assignments/${assignmentId}/attempts`);
-    setAttempts((old) => ({ ...old, [assignmentId]: data.items || [] }));
+    const data: { items: Attempt[] } = await api(
+      `/v1/education/assignments/${assignmentId}/attempts`,
+      { cache: "no-store", signal: AbortSignal.timeout(15000) },
+    );
+    setAttempts((old) => ({ ...old, [assignmentId]: data.items }));
+    return data.items;
+  }
+
+  function showAdmission(id: string, recovered: boolean) {
+    setAdmission({ id, recovered });
+    setSubmitAttemptId("");
+    setSource("");
+  }
+
+  async function reconcileAdmission(assignmentId: string, attemptId: string) {
+    const history = await refreshAttempts(assignmentId);
+    const attempt = history.find((item) => item.id === attemptId);
+    if (!attempt) {
+      setError("The reserved attempt could not be confirmed. Check attempt history before submitting again.");
+      return;
+    }
+    setUnconfirmedAttempts((old) => {
+      const next = { ...old };
+      delete next[assignmentId];
+      return next;
+    });
+    if (attempt.submission_id) showAdmission(attempt.submission_id, true);
+    else setError("No execution is linked yet. You can check history again or explicitly retry this same attempt.");
   }
 
   async function reserve(assignmentId: string) {
@@ -98,60 +129,72 @@ export default function LearnerEducationPage() {
   async function viewAttempts(assignmentId: string) {
     setBusyId(assignmentId);
     setError("");
-    try { await refreshAttempts(assignmentId); }
-    catch (e) { setError((e as Error).message); }
+    try {
+      const unconfirmed = unconfirmedAttempts[assignmentId];
+      if (unconfirmed) await reconcileAdmission(assignmentId, unconfirmed);
+      else await refreshAttempts(assignmentId);
+    } catch (e) { setError((e as Error).message); }
     finally { setBusyId(""); }
   }
 
-  function clearPendingLink() {
-    sessionStorage.removeItem("ca_education_pending_link");
-    setPendingLink(null);
-  }
-
-  async function linkExecution(link: PendingLink) {
-    await api(`/v1/education/attempts/${link.attemptId}/submission`, {
-      method: "PUT", body: JSON.stringify({ submissionId: link.submissionId }),
-    });
-    clearPendingLink();
-    await refreshAttempts(link.assignmentId);
-    setSubmitAttemptId("");
-    setSource("");
-  }
-
-  async function retryLink(link: PendingLink) {
+  async function retryLegacyLink(link: LegacyLink) {
     if (link.projectId !== projectId) return;
     setBusyId(link.assignmentId);
     setError("");
     try {
-      // Server checks ownership, challenge, assignment and execution eligibility.
-      await linkExecution(link);
-    } catch (e) { setError(`Link retry failed: ${(e as Error).message}`); }
+      await api(`/v1/education/attempts/${link.attemptId}/submission`, {
+        method: "PUT", body: JSON.stringify({ submissionId: link.submissionId }),
+      });
+      sessionStorage.removeItem("ca_education_pending_link");
+      setLegacyLink(null);
+      setSubmitAttemptId("");
+      setSource("");
+      await refreshAttempts(link.assignmentId);
+    } catch (e) { setError((e as Error).message); }
     finally { setBusyId(""); }
   }
 
   async function submitCode(assignment: Assignment, attempt: Attempt) {
-    if (!assignment.challenge_id || !projectId || !runtimeId || !source.trim() || attempt.submission_id || pendingLink) return;
+    if (!assignment.challenge_id || !projectId || !runtimeId || !source.trim() ||
+        attempt.submission_id || unconfirmedAttempts[assignment.id] || legacyLink?.attemptId === attempt.id) return;
     setBusyId(assignment.id);
     setError("");
-    setSubmittedId("");
+    setAdmission(null);
     try {
       const [language, ...versionParts] = runtimeId.split(":");
-      const submission = await api("/v1/submissions", {
-        method: "POST",
-        body: JSON.stringify({
-          projectId, language, version: versionParts.join(":"), source,
-          stdin: "", mode: "challenge", challengeId: assignment.challenge_id,
-          educationAttemptId: attempt.id,
-        }),
+      let admitted: { id: string };
+      try {
+        admitted = await api("/v1/submissions", {
+          method: "POST",
+          signal: AbortSignal.timeout(15000),
+          body: JSON.stringify({
+            projectId, language, version: versionParts.join(":"), source,
+            stdin: "", mode: "challenge", challengeId: assignment.challenge_id,
+            educationAttemptId: attempt.id,
+          }),
+        });
+        if (typeof admitted.id !== "string" || !admitted.id)
+          throw new Error("Admission response is incomplete");
+      } catch {
+        setUnconfirmedAttempts((old) => ({ ...old, [assignment.id]: attempt.id }));
+        try {
+          await reconcileAdmission(assignment.id, attempt.id);
+        } catch {
+          setError("Admission could not be confirmed. Check attempt history before submitting again.");
+        }
+        return;
+      }
+      showAdmission(admitted.id, false);
+      // A failed history read cannot undo an acknowledged admission. Mark the
+      // local row linked while we wait for the authoritative history to refresh.
+      setAttempts((old) => ({
+        ...old,
+        [assignment.id]: (old[assignment.id] ?? []).map((item) =>
+          item.id === attempt.id ? { ...item, submission_id: admitted.id } : item),
+      }));
+      await refreshAttempts(assignment.id).catch(() => {
+        setError("Execution admitted. Use View my attempts to refresh its status.");
       });
-      // The API atomically admits execution and links the reserved attempt.
-      // An uncertain network response is reconciled by fetching server history.
-      setSubmittedId(submission.id);
-      await refreshAttempts(assignment.id);
-      setSubmitAttemptId("");
-      setSource("");
-    } catch (e) {
-      setError(`${(e as Error).message}. Refresh attempt history before retrying: execution may already have been admitted.`);
     } finally { setBusyId(""); }
   }
 
@@ -163,23 +206,24 @@ export default function LearnerEducationPage() {
       </div><span className="pill">LEARNER WORKSPACE</span></div>
       <p className="muted">Reserve an attempt, then submit code. Admission and assignment linking are atomic; grades follow the execution verdict.</p>
       {error && <div className="error" role="alert">{error}</div>}
-      {submittedId && <p role="status">Execution admitted: <Link href={`/console/submissions/${submittedId}`}>{submittedId}</Link></p>}
-      {pendingLink && <section className="panel" style={{ padding: 16, marginBottom: 16 }} role="status">
-        <strong>Execution admitted but assignment link is not confirmed.</strong>
-        <p>Submission: <Link href={`/console/submissions/${pendingLink.submissionId}`}>{pendingLink.submissionId}</Link></p>
-        <p className="muted">Retry the link instead of executing the code again. This recovery is kept for this browser session.</p>
-        <button className="button primary" disabled={Boolean(busyId) || pendingLink.projectId !== projectId}
-          onClick={() => void retryLink(pendingLink)}>Retry linking submission</button>
+      {admission && <p role="status">
+        {admission.recovered ? "Execution recovered from attempt history: " : "Execution admitted: "}
+        <Link href={`/console/submissions/${admission.id}`}>{admission.id}</Link>
+      </p>}
+      {legacyLink?.projectId === projectId && <section className="panel" style={{ padding: 16, marginBottom: 16 }}>
+        <p>An older submission still needs to be attached to its reserved attempt.</p>
+        <button className="button" disabled={Boolean(busyId)}
+          onClick={() => void retryLegacyLink(legacyLink)}>Retry linking submission</button>
       </section>}
       <section className="panel" style={{ padding: 16, marginBottom: 16 }}>
         <div className="form-row" style={{ flexWrap: "wrap" }}>
           <label>Project
-            <select aria-label="Learning project" value={projectId} onChange={(e) => setProjectId(e.target.value)}>
+            <select aria-label="Learning project" disabled={Boolean(busyId)} value={projectId} onChange={(e) => setProjectId(e.target.value)}>
               {projects.map((project) => <option key={project.id} value={project.id}>{project.name}</option>)}
             </select>
           </label>
           <label>Enrolled course
-            <select aria-label="Enrolled course" value={courseId} onChange={(e) => setCourseId(e.target.value)}>
+            <select aria-label="Enrolled course" disabled={Boolean(busyId)} value={courseId} onChange={(e) => setCourseId(e.target.value)}>
               <option value="">Select a course</option>
               {courses.map((course) => <option key={course.id} value={course.id}>{course.title}</option>)}
             </select>
@@ -202,10 +246,10 @@ export default function LearnerEducationPage() {
             {assignment.instructions && <p>{assignment.instructions}</p>}
             <p className="muted">Maximum attempts: {assignment.max_attempts} · Deadline: {due ? due.toLocaleString() : "None"}</p>
             <div className="form-row" style={{ flexWrap: "wrap" }}>
-              <button className="button" disabled={busyId === assignment.id} onClick={() => void viewAttempts(assignment.id)}>
+              <button className="button" disabled={Boolean(busyId)} onClick={() => void viewAttempts(assignment.id)}>
                 {busyId === assignment.id ? "Loading…" : "View my attempts"}
               </button>
-              <button className="button primary" disabled={Boolean(busyId) || expired || Boolean(history && remaining === 0)}
+              <button className="button primary" disabled={Boolean(busyId) || Boolean(unconfirmedAttempts[assignment.id]) || expired || Boolean(history && remaining === 0)}
                 onClick={() => void reserve(assignment.id)}>Reserve attempt</button>
             </div>
             {expired && <p className="muted">Deadline has passed; new attempts are unavailable.</p>}
@@ -244,7 +288,7 @@ export default function LearnerEducationPage() {
                       maxLength={65536} spellCheck={false}
                       style={{ display: "block", width: "100%", minHeight: 180, fontFamily: "monospace" }} />
                   </label>
-                  <button className="button primary" disabled={Boolean(busyId) || Boolean(pendingLink) || !runtimeId || !source.trim() || !submitAttemptId}
+                  <button className="button primary" disabled={Boolean(busyId) || Boolean(unconfirmedAttempts[assignment.id]) || legacyLink?.attemptId === submitAttemptId || !runtimeId || !source.trim() || !submitAttemptId}
                     onClick={() => {
                       const selected = history.find((attempt) => attempt.id === submitAttemptId);
                       if (selected && window.confirm("Submit this solution for judging?"))

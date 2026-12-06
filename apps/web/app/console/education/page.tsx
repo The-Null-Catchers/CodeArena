@@ -326,12 +326,12 @@ export default function EducationPage() {
       </section>}
       {selectedAssignment && <section className="panel">
         <div className="panel-head">
-          <span>GRADE SUMMARY · BEST COMPLETED ATTEMPT</span>
+          <span>GRADE SUMMARY · BEST GRADED ATTEMPT</span>
           <button className="button small" disabled={busy}
             onClick={() => void downloadGrades(selectedAssignment)}>Download grades CSV</button>
         </div>
         {grades.length === 0 ? <p className="muted" style={{ padding: 16 }}>No enrolled learners or grade summary available.</p> :
-          <div className="table-wrap"><table><thead><tr><th>Learner ID</th><th>Attempts</th><th>Completed</th><th>Best score</th></tr></thead>
+          <div className="table-wrap"><table><thead><tr><th>Learner ID</th><th>Attempts</th><th>Graded</th><th>Best score</th></tr></thead>
             <tbody>{grades.map((g) => <tr key={g.user_id}><td className="mono">{g.user_id}</td>
               <td>{g.attempt_count}</td><td>{g.completed_count}</td><td>{g.best_score ?? "—"}</td>
             </tr>)}</tbody></table></div>}
