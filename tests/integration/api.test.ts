@@ -52,6 +52,37 @@ beforeAll(async () => {
 });
 const input = { language: "python", version: "3.13", source: "print(1)" };
 describe("real PostgreSQL + Redis API boundaries", () => {
+  it("allows the configured browser origin to preflight education writes", async () => {
+    const origin = process.env.WEB_ORIGIN || "http://localhost:3000";
+    const coursePath = `/v1/education/courses/${crypto.randomUUID()}`;
+    async function preflight(path: string, method: string, requestOrigin: string) {
+      return limitedFetch(base + path, {
+        method: "OPTIONS",
+        headers: {
+          Origin: requestOrigin,
+          "Access-Control-Request-Method": method,
+          "Access-Control-Request-Headers": "authorization,content-type",
+        },
+      });
+    }
+    for (const [path, method] of [
+      [coursePath + "/status", "PATCH"],
+      [`/v1/education/attempts/${crypto.randomUUID()}/submission`, "PUT"],
+      [coursePath + `/enrollments/${crypto.randomUUID()}`, "DELETE"],
+    ]) {
+      const response = await preflight(path, method, origin);
+      expect(response.status).toBe(204);
+      expect(response.headers.get("access-control-allow-origin")).toBe(origin);
+      expect(response.headers.get("access-control-allow-methods")?.split(/,\s*/)).toContain(method);
+      expect(response.headers.get("access-control-allow-headers")?.split(/,\s*/))
+        .toEqual(expect.arrayContaining(["authorization", "content-type"]));
+    }
+    const unrelated = new URL(origin);
+    unrelated.port = unrelated.port === "1" ? "2" : "1";
+    const result = await preflight(coursePath + "/status", "PATCH", unrelated.origin);
+    expect(result.headers.get("access-control-allow-origin")).not.toBe(unrelated.origin);
+  });
+
   it("delivers auth mail through the dedicated delivery worker", async () => {
     const db = new pg.Pool({
       connectionString:
