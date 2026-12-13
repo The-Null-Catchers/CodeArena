@@ -59,7 +59,10 @@ export const app = Fastify({
   requestIdHeader: false,
   genReqId: () => crypto.randomUUID(),
 });
-await app.register(cors, { origin: config.WEB_ORIGIN });
+await app.register(cors, {
+  origin: config.WEB_ORIGIN,
+  methods: ["GET", "HEAD", "POST", "PATCH", "PUT", "DELETE"],
+});
 await app.register(jwt, { secret: config.JWT_SECRET });
 await app.register(rateLimit, { redis, max: 100, timeWindow: "1 minute" });
 await registerAuth(app);

@@ -16,7 +16,7 @@ This is an implementation of the execution and judging foundation, not a certifi
 
 Working code includes registration/login and Argon2id passwords; rotating hashed refresh tokens; verification/reset mail outbox; tenant memberships and projects; hashed scoped API keys; eight centrally configured runtime definitions; bounded submissions and batches; transactional quotas; scheduler leases and outbox dispatch; independently constrained execution containers; cancellation; weighted test judging; hidden-output suppression; drafts/history; SSE output replay; encrypted webhook signing secrets and retry delivery; TypeScript SDK/CLI; metrics and dashboards.
 
-Interview rooms support authenticated WebSocket collaboration, presence, durable replay and revisioned plain-text operations; concurrent edits and reconnect replay have integration coverage. Challenge leaderboards, platform administration, execution analytics, MinIO artifacts and Java multi-output caching are implemented. Education, SQL/interactive judges, stronger isolation and target-host qualification remain on the [roadmap](docs/ROADMAP.md). The current collaboration adapter is not a CRDT.
+Interview rooms support authenticated WebSocket collaboration, presence, durable replay and revisioned plain-text operations; concurrent edits and reconnect replay have integration coverage. Challenge leaderboards, platform administration, execution analytics, MinIO artifacts and Java multi-output caching are implemented. Education supports course publication, enrollment, challenge-backed assignments, attempt recovery and instructor gradebooks. SQL/interactive judges, stronger isolation and target-host qualification remain on the [roadmap](docs/ROADMAP.md). The current collaboration adapter is not a CRDT.
 
 ## Architecture
 
@@ -70,6 +70,12 @@ pnpm dev
 
 Scripts: `pnpm test`, `pnpm lint`, `pnpm typecheck`, `pnpm build`, `pnpm test:integration`, `pnpm test:security`, `pnpm test:e2e`.
 
+## Education workflow
+
+In **Education**, an instructor can publish a course and challenge-backed assignment, enroll a project member, and open the assignment gradebook. In **My learning**, the learner can reserve an attempt, submit source, and inspect the linked execution and grade. If the submission response is lost, the console checks the same reservation in durable history. The instructor can refresh the gradebook after the worker finishes.
+
+Use the disposable Compose stack to reproduce the workflow. `pnpm test:integration` exercises real Python Accepted and Time Limit results, duplicate prevention, and hidden test privacy. `pnpm test:e2e` exercises two independent Chromium sessions against the same API, database, scheduler and workers. Review the [exact CI evidence and host qualification limits](docs/VERIFICATION.md).
+
 ## API example
 
 Create an API key in the console. Keys are shown once and stored as SHA-256 hashes. The execution API currently requires an explicit project UUID and runtime version.
@@ -113,7 +119,8 @@ Docker limits memory/PIDs/CPU scheduling/filesystem. A worker deadline kills wal
 
 ## Documentation
 
-- [Architecture](ARCHITECTURE.md)
+- [Architecture](ARCHITECTURE.md) and [decision records](docs/adr/README.md)
+- [Glossary](docs/GLOSSARY.md)
 - [Security and threat model](SECURITY.md)
 - [API, authentication, errors, webhooks, SDK, CLI](docs/API.md)
 - [Self-hosting and worker operations](docs/OPERATIONS.md)

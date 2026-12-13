@@ -145,13 +145,13 @@ export function registerEducationAttempts(app: FastifyInstance) {
     const result = await pool.query(
       `SELECT at.id,at.assignment_id,at.user_id,at.attempt_number,at.submitted_at,
                 at.submission_id,s.state AS execution_state,
-                CASE WHEN s.state='completed' THEN r.verdict END AS verdict,
-                CASE WHEN s.state='completed' THEN r.score END AS score,
+                r.verdict,
+                r.score,
                 CASE WHEN s.state='completed' THEN go.score END AS override_score,
                 CASE WHEN s.state='completed' THEN go.reason END AS override_reason
          FROM education_assignment_attempts at
          LEFT JOIN submissions s ON s.id=at.submission_id
-         LEFT JOIN submission_results r ON r.submission_id=s.id
+         LEFT JOIN submission_results r ON r.submission_id=s.id AND s.state IN ('completed','timed_out')
          LEFT JOIN education_grade_overrides go ON go.attempt_id=at.id
          WHERE at.assignment_id=$1 AND at.user_id=$2
          ORDER BY at.attempt_number ASC LIMIT 100`, [assignmentId, targetUser],
