@@ -117,8 +117,21 @@ Hard maximums: 10,000 CPU ms, 15,000 wall ms per sandbox, 512 MiB memory, 64 pro
 
 Docker limits memory/PIDs/CPU scheduling/filesystem. A worker deadline kills wall-time abuse. CPU time uses both process rlimits and aggregate cgroup sampling; short executions can report zero CPU/memory because measurement is sampled. Do not treat these values as exact billing measurements. See [SECURITY.md](SECURITY.md).
 
+## Tests
+
+| Command                 | Covers                                                                                                                                         |
+| ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm test`             | Unit tests                                                                                                                                     |
+| `pnpm test:security`    | Real Docker sandbox: non-root, read-only filesystem and quota, network isolation, secret exclusion, process/memory/output/time limits, cleanup |
+| `pnpm test:integration` | Real execution in eight languages, compilation errors, hidden-test privacy, scoped keys, concurrent quotas, cancellation, education grading    |
+| `pnpm test:fleet`       | Two workers: no slot overbooking, a worker killed mid-run and recovered on the other, stale writes refused, Redis outage                       |
+| `pnpm test:e2e`         | Chromium: the playground and an instructor and learner in separate sessions, including a lost submission response                              |
+
+All of them run in CI. Results and their limits are in the [verification record](docs/VERIFICATION.md); the [case study](docs/CASE_STUDY.md) explains two design decisions and the worker-loss recovery. Target-host qualification on the intended Linux Docker host is still required before accepting external code.
+
 ## Documentation
 
+- [Engineering case study](docs/CASE_STUDY.md)
 - [Architecture](ARCHITECTURE.md) and [decision records](docs/adr/README.md)
 - [Glossary](docs/GLOSSARY.md)
 - [Security and threat model](SECURITY.md)
